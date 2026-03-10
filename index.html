@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matematik Projesi - Belinay Yalçın</title>
+    <link rel="manifest" href="data:application/manifest+json,{'name':'Matematik Projesi','display':'standalone'}">
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #app {
+            background: rgba(255, 255, 255, 0.96);
+            padding: 25px;
+            border-radius: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            width: 90%;
+            max-width: 420px;
+            text-align: center;
+        }
+        /* Kapak Tasarımı */
+        .cover-header { font-size: 1.5rem; font-weight: bold; color: #2c3e50; margin-bottom: 20px; }
+        .name-row { display: flex; justify-content: center; gap: 10px; font-size: 1.3rem; font-weight: bold; color: #e67e22; }
+        .info-col { margin-top: 15px; line-height: 1.8; color: #34495e; font-size: 1.1rem; }
+        
+        /* Oyun Alanı */
+        .timer { font-size: 2.5rem; font-weight: 900; color: #c0392b; margin: 10px 0; }
+        .question-box { font-size: 1.4rem; font-weight: 600; min-height: 80px; display: flex; align-items: center; justify-content: center; padding: 10px; }
+        .feedback { font-size: 4rem; height: 70px; }
+
+        /* Telefon Tuş Takımı (Sözel + Sayısal) */
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .key {
+            background: linear-gradient(145deg, #ffffff, #e6e6e6);
+            border: 2px solid #ddd;
+            border-radius: 15px;
+            padding: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .key:active { transform: scale(0.95); background: #3498db; color: white; }
+        .key span { display: block; }
+        .num { font-size: 1.4rem; font-weight: bold; }
+        .txt { font-size: 0.6rem; color: #7f8c8d; text-transform: uppercase; }
+
+        /* Alt Butonlar */
+        .action-btns { display: flex; gap: 10px; margin-top: 15px; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 10px; color: white; cursor: pointer; font-weight: bold; }
+        .btn-pass { background: #95a5a6; }
+        .btn-hint { background: #f1c40f; }
+        .btn-start { background: #27ae60; width: 100%; font-size: 1.2rem; padding: 15px; border-radius: 15px; }
+
+        #hint-display { margin-top: 10px; font-size: 0.9rem; color: #2980b9; height: 20px; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="screen-cover">
+        <div class="cover-header">MATEMATİK PROJESİ</div>
+        <div class="name-row">
+            <span>BELİNAY</span>
+            <span>YALÇIN</span>
+        </div>
+        <div class="info-col">
+            <div>NO: 282</div>
+            <div>SINIF: 11/B</div>
+            <div>KONU: TEMEL KAVRAMLAR</div>
+            <div>ÖĞRETMEN: NECMİYE BENLİ KURT</div>
+        </div>
+        <hr style="margin: 20px 0; opacity: 0.2;">
+        <button class="btn btn-start" onclick="startGame()">BAŞLA 🚀</button>
+    </div>
+
+    <div id="screen-game" class="hidden">
+        <div id="timer" class="timer">60</div>
+        <div id="feedback" class="feedback"></div>
+        <div id="question" class="question-box">Yükleniyor...</div>
+        
+        <div class="numpad" id="numpad">
+            </div>
+
+        <div id="hint-display"></div>
+
+        <div class="action-btns">
+            <button class="btn btn-hint" onclick="showHint()">💡 İPUCU</button>
+            <button class="btn btn-pass" onclick="nextQuestion()">GEÇ ➡️</button>
+        </div>
+    </div>
+
+    <div id="screen-result" class="hidden">
+        <h2 id="result-text">Süre Bitti!</h2>
+        <div id="score-display" style="font-size: 2rem; margin: 20px 0;"></div>
+        <button class="btn btn-start" onclick="location.reload()">BAŞTAN BAŞLA 🔄</button>
+    </div>
+</div>
+
+<script>
+    let score = 0, timeLeft = 60, currentIdx = 0, timerInterval;
+    const questions = [];
+    const keys = [
+        {n:1, t:""}, {n:2, t:"ABC"}, {n:3, t:"DEF"},
+        {n:4, t:"GHI"}, {n:5, t:"JKL"}, {n:6, t:"MNO"},
+        {n:7, t:"PQRS"}, {n:8, t:"TUV"}, {n:9, t:"WXYZ"},
+        {n:0, t:"BOŞ"}
+    ];
+
+    // 100 Soru Üretici
+    for(let i=1; i<=100; i++) {
+        let n1 = Math.floor(Math.random() * 9) + 1;
+        let n2 = Math.floor(Math.random() * 9);
+        questions.push({
+            q: `${n1} + ${n2} toplamı kaçtır?`,
+            a: (n1 + n2) % 10, // Tuş takımına uysun diye mod 10
+            h: `Cevap ${(n1+n2)} sayısının son rakamı!`
+        });
+    }
+
+    function createKeys() {
+        const pad = document.getElementById('numpad');
+        keys.forEach(k => {
+            pad.innerHTML += `
+                <div class="key" onclick="checkAnswer(${k.n})">
+                    <span class="num">${k.n}</span>
+                    <span class="txt">${k.t}</span>
+                </div>`;
+        });
+    }
+
+    function startGame() {
+        document.getElementById('screen-cover').classList.add('hidden');
+        document.getElementById('screen-game').classList.remove('hidden');
+        createKeys();
+        loadQuestion();
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if(timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        if(currentIdx >= 100) { endGame(); return; }
+        const colors = ["#FFADAD", "#FFD6A5", "#FDFFB6", "#CAFFBF", "#9BF6FF", "#A0C4FF", "#BDB2FF", "#FFC6FF"];
+        document.body.style.backgroundColor = colors[currentIdx % colors.length];
+        document.getElementById('question').innerText = questions[currentIdx].q;
+        document.getElementById('feedback').innerText = "";
+        document.getElementById('hint-display').innerText = "";
+    }
+
+    function checkAnswer(val) {
+        const fb = document.getElementById('feedback');
+        if(val === questions[currentIdx].a) {
+            fb.innerText = "🌸";
+            score++;
+            setTimeout(nextQuestion, 500);
+        } else {
+            fb.innerText = "😡";
+        }
+    }
+
+    function showHint() {
+        document.getElementById('hint-display').innerText = questions[currentIdx].h;
+    }
+
+    function nextQuestion() {
+        currentIdx++;
+        loadQuestion();
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        document.getElementById('screen-game').classList.add('hidden');
+        document.getElementById('screen-result').classList.remove('hidden');
+        document.getElementById('score-display').innerText = `Puan: ${score} / 100`;
+    }
+</script>
+
+</body>
+</html>
